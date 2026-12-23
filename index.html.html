@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1b365d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="DCシミュレーター" />
+  <title>DC積立・取崩シミュレーター（家族用）</title>
+  <style>
+    :root {
+      --navy: #1b365d;
+      --slate: #2c5282;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --acc: #2b6cb0;
+      --wd: #dd6b20;
+      --prin: #2f855a;
+      --input-bg: #fffbeb;
+      --input-border: #d97706;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Meiryo", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: calc(24px + env(safe-area-inset-bottom));
+    }
+    header {
+      background: linear-gradient(135deg, var(--navy), var(--slate));
+      color: #fff;
+      padding: 16px 16px 14px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15);
+    }
+    header h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: 0.02em; }
+    header p { margin: 4px 0 0; font-size: 11px; color: #e2e8f0; }
+
+    .container { max-width: 560px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #e2e8f0;
+      padding: 4px;
+      border-radius: 12px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 9px 6px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--card); color: var(--navy); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--navy);
+      margin: 0 0 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .badge {
+      font-size: 10px;
+      font-weight: 600;
+      background: #ebf3fa;
+      color: var(--slate);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    /* KPI 2-row uniform layout */
+    .kpi-grid-top {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .kpi-grid-bottom {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .kpi {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 8px;
+      text-align: center;
+    }
+    .kpi-label { font-size: 10px; color: var(--muted); font-weight: 700; line-height: 1.3; }
+    .kpi-val { font-size: 14px; font-weight: 800; color: var(--navy); margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 9px; color: #64748b; margin-top: 2px; }
+
+    /* Inputs */
+    .input-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 11px; font-weight: 700; color: var(--muted); }
+    .field input {
+      width: 100%;
+      padding: 9px 10px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #0000ff;
+      background: var(--input-bg);
+      border: 1px solid var(--input-border);
+      border-radius: 9px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .field input[type="range"] { padding: 0; background: transparent; border: none; accent-color: var(--navy); }
+
+    /* Chart */
+    .chart-wrap { width: 100%; }
+    canvas#mainChart { width: 100%; height: 270px; display: block; border-radius: 8px; }
+    .legend-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--text);
+      flex-wrap: nowrap;
+      white-space: nowrap;
+      overflow-x: auto;
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .swatch-bar { width: 12px; height: 10px; border-radius: 2px; display: inline-block; }
+    .swatch-line { width: 14px; height: 3px; background: var(--prin); display: inline-block; border-radius: 2px; }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; max-height: 460px; border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
+    th {
+      position: sticky; top: 0; background: var(--slate); color: #fff;
+      padding: 7px 6px; text-align: right; white-space: nowrap;
+    }
+    th:first-child, th:nth-child(2) { text-align: center; }
+    td { padding: 6px; border-bottom: 1px solid #e2e8f0; text-align: right; white-space: nowrap; }
+    td:first-child, td:nth-child(2) { text-align: center; }
+    tr:nth-child(even) td { background: #f8fafc; }
+
+    .note { font-size: 11px; color: var(--muted); line-height: 1.5; margin: 0; }
+    .hidden { display: none; }
+    .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+    .btn-sec {
+      flex: 1; padding: 9px; border-radius: 9px; border: 1px solid var(--border);
+      background: #f8fafc; color: var(--navy); font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>DC積立・取崩シミュレーター</h1>
+    <p>実効月利 (1+R)^(1/12)-1 ／ 端末内計算（外部送信なし）</p>
+  </header>
+
+  <main class="container">
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="summary">サマリー</button>
+      <button class="tab-btn" data-tab="schedule">年次推移</button>
+      <button class="tab-btn" data-tab="withdraw">取崩詳細</button>
+    </nav>
+
+    <!-- TAB 1: SUMMARY -->
+    <section id="tab-summary" class="tab-panel">
+      <div class="card">
+        <div class="card-title">
+          <span>主要シミュレーション結果</span>
+          <span class="badge" id="statusBadge">残高維持</span>
+        </div>
+        <div class="kpi-grid-top">
+          <div class="kpi">
+            <div class="kpi-label">積立終了時<br>資産残高</div>
+            <div class="kpi-val" id="kpiAccEnd">-</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">積立期<br>累計元本</div>
+            <div class="kpi-val" id="kpiPrinEnd">-</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">積立期<br>運用益</div>
+            <div class="kpi-val" id="kpiGainEnd">-</div>
+          </div>
+        </div>
+        <div class="kpi-grid-bottom">
+          <div class="kpi">
+            <div class="kpi-label">取崩額累計</div>
+            <div class="kpi-val" id="kpiWdTotal">-</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">取崩終了時<br>残高</div>
+            <div class="kpi-val" id="kpiWdEnd">-</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>資産残高推移（最大100歳）</span>
+          <span class="badge">積立期まで元本線</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="mainChart"></canvas>
+          <div class="legend-row">
+            <span class="legend-item"><span class="swatch-bar" style="background:#2b6cb0"></span>積立期残高</span>
+            <span class="legend-item"><span class="swatch-bar" style="background:#dd6b20"></span>取崩期残高</span>
+            <span class="legend-item"><span class="swatch-line"></span>積立期累計元本</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>入力条件</span>
+          <span class="badge">青字変更で即時反映</span>
+        </div>
+        <div class="input-grid">
+          <div class="field">
+            <label for="ageNow">現在年齢（歳）</label>
+            <input id="ageNow" type="number" min="18" max="99" value="35" />
+          </div>
+          <div class="field">
+            <label for="ageAccEnd">積立終了年齢（歳）</label>
+            <input id="ageAccEnd" type="number" min="19" max="100" value="60" />
+          </div>
+          <div class="field">
+            <label for="ageWdEnd">取崩終了年齢（歳）</label>
+            <input id="ageWdEnd" type="number" min="20" max="100" value="90" />
+          </div>
+          <div class="field">
+            <label for="balanceNow">現在残高（円）</label>
+            <input id="balanceNow" type="number" min="0" step="100000" value="2000000" />
+          </div>
+          <div class="field">
+            <label for="monthlyAdd">毎月積立額（円）</label>
+            <input id="monthlyAdd" type="number" min="0" step="5000" value="25000" />
+          </div>
+          <div class="field">
+            <label for="rateAcc">積立期 年率（%）</label>
+            <input id="rateAcc" type="number" min="-10" max="30" step="0.1" value="3.0" />
+          </div>
+          <div class="field">
+            <label for="rateWd">取崩期 年率（%）</label>
+            <input id="rateWd" type="number" min="-10" max="30" step="0.1" value="1.5" />
+          </div>
+          <div class="field">
+            <label for="monthlyWd">取崩希望月額（円）</label>
+            <input id="monthlyWd" type="number" min="0" step="10000" value="100000" />
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn-sec" id="resetBtn" type="button">初期値に戻す</button>
+        </div>
+      </div>
+
+      <p class="note">
+        ※ 税金・信託報酬・手数料は未考慮です。iPhoneはSafariの「共有」→「ホーム画面に追加」でアプリのように使えます。
+      </p>
+    </section>
+
+    <!-- TAB 2: SCHEDULE -->
+    <section id="tab-schedule" class="tab-panel hidden">
+      <div class="card">
+        <div class="card-title"><span>積立・取崩 年次推移</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>年齢</th><th>区分</th><th>期首残高</th><th>年間積立</th>
+                <th>年間取崩</th><th>運用益</th><th>期末残高</th><th>累計元本</th><th>累計取崩</th>
+              </tr>
+            </thead>
+            <tbody id="schedBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: WITHDRAW -->
+    <section id="tab-withdraw" class="tab-panel hidden">
+      <div class="card">
+        <div class="card-title"><span>取り崩し期 詳細</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>年齢</th><th>期首残高</th><th>年間取崩</th><th>運用益</th><th>期末残高</th><th>累計取崩</th>
+              </tr>
+            </thead>
+            <tbody id="wdBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const DEFAULTS = {
+      ageNow: 35, ageAccEnd: 60, ageWdEnd: 90,
+      balanceNow: 2000000, monthlyAdd: 25000,
+      rateAcc: 3.0, rateWd: 1.5, monthlyWd: 100000
+    };
+
+    const els = {};
+    Object.keys(DEFAULTS).forEach(k => els[k] = document.getElementById(k));
+
+    const fmtYen = n => Math.round(n).toLocaleString("ja-JP") + "円";
+    const fmtMan = n => {
+      const m = Math.round(n / 10000);
+      return m.toLocaleString("ja-JP") + "万円";
+    };
+
+    function effMonthlyRate(annualPct) {
+      const r = annualPct / 100;
+      if (r <= -1) return -1;
+      return Math.pow(1 + r, 1 / 12) - 1;
+    }
+
+    function simulate() {
+      const ageNow = Math.max(18, Math.min(99, Number(els.ageNow.value) || 35));
+      const ageAccEnd = Math.max(ageNow, Math.min(100, Number(els.ageAccEnd.value) || 60));
+      const ageWdEnd = Math.max(ageAccEnd, Math.min(100, Number(els.ageWdEnd.value) || 90));
+      const balanceNow = Math.max(0, Number(els.balanceNow.value) || 0);
+      const monthlyAdd = Math.max(0, Number(els.monthlyAdd.value) || 0);
+      const rAcc = effMonthlyRate(Number(els.rateAcc.value) || 0);
+      const rWd = effMonthlyRate(Number(els.rateWd.value) || 0);
+      const monthlyWd = Math.max(0, Number(els.monthlyWd.value) || 0);
+
+      const rows = [];
+      let bal = balanceNow;
+      let prin = balanceNow;
+      let wdCum = 0;
+
+      for (let age = ageNow; age <= ageWdEnd && rows.length < 100; age++) {
+        const isAcc = age <= ageAccEnd;
+        const phase = isAcc ? "積立期" : "取崩期";
+        const startBal = bal;
+        const annAdd = isAcc ? monthlyAdd * 12 : 0;
+
+        let annWd = 0;
+        let gain = 0;
+        const rm = isAcc ? rAcc : rWd;
+
+        if (isAcc) {
+          let cur = startBal;
+          for (let m = 0; m < 12; m++) {
+            cur = (cur + monthlyAdd) * (1 + rm);
+          }
+          bal = Math.max(0, cur);
+          gain = bal - startBal - annAdd;
+          prin += annAdd;
+        } else {
+          let cur = startBal;
+          let withdrawnThisYear = 0;
+          for (let m = 0; m < 12; m++) {
+            cur = cur * (1 + rm);
+            const take = Math.min(cur, monthlyWd);
+            cur -= take;
+            withdrawnThisYear += take;
+          }
+          annWd = withdrawnThisYear;
+          bal = Math.max(0, cur);
+          gain = bal - startBal + annWd;
+          wdCum += annWd;
+        }
+
+        rows.push({
+          age, phase, isAcc, startBal, annAdd, annWd, gain,
+          endBal: bal, prin, wdCum,
+          prinPlot: isAcc ? prin : null
+        });
+      }
+
+      const accRow = rows.find(r => r.age === ageAccEnd) || rows[rows.length - 1];
+      const wdRow = rows[rows.length - 1];
+
+      const accEnd = accRow ? accRow.endBal : balanceNow;
+      const prinEnd = accRow ? accRow.prin : balanceNow;
+      const gainEnd = accEnd - prinEnd;
+      const wdTotal = wdRow ? wdRow.wdCum : 0;
+      const wdEnd = wdRow ? wdRow.endBal : balanceNow;
+
+      document.getElementById("kpiAccEnd").textContent = fmtMan(accEnd);
+      document.getElementById("kpiPrinEnd").textContent = fmtMan(prinEnd);
+      document.getElementById("kpiGainEnd").textContent = fmtMan(gainEnd);
+      document.getElementById("kpiWdTotal").textContent = fmtMan(wdTotal);
+      document.getElementById("kpiWdEnd").textContent = fmtMan(wdEnd);
+
+      const badge = document.getElementById("statusBadge");
+      if (wdEnd <= 0.01) {
+        badge.textContent = "途中で枯渇";
+        badge.style.background = "#fee2e2";
+        badge.style.color = "#991b1b";
+      } else {
+        badge.textContent = "残高維持";
+        badge.style.background = "#dcfce7";
+        badge.style.color = "#166534";
+      }
+
+      renderTables(rows);
+      drawChart(rows);
+    }
+
+    function renderTables(rows) {
+      const schedBody = document.getElementById("schedBody");
+      const wdBody = document.getElementById("wdBody");
+      schedBody.innerHTML = rows.map(r => `
+        <tr>
+          <td>${r.age}</td>
+          <td>${r.phase}</td>
+          <td>${Math.round(r.startBal).toLocaleString("ja-JP")}</td>
+          <td>${Math.round(r.annAdd).toLocaleString("ja-JP")}</td>
+          <td>${Math.round(r.annWd).toLocaleString("ja-JP")}</td>
+          <td>${Math.round(r.gain).toLocaleString("ja-JP")}</td>
+          <td>${Math.round(r.endBal).toLocaleString("ja-JP")}</td>
+          <td>${Math.round(r.prin).toLocaleString("ja-JP")}</td>
+          <td>${Math.round(r.wdCum).toLocaleString("ja-JP")}</td>
+        </tr>
+      `).join("");
+
+      const wdRows = rows.filter(r => !r.isAcc);
+      wdBody.innerHTML = wdRows.map(r => `
+        <tr>
+          <td>${r.age}</td>
+          <td>${Math.round(r.startBal).toLocaleString("ja-JP")}</td>
+          <td>${Math.round(r.annWd).toLocaleString("ja-JP")}</td>
+          <td>${Math.round(r.gain).toLocaleString("ja-JP")}</td>
+          <td>${Math.round(r.endBal).toLocaleString("ja-JP")}</td>
+          <td>${Math.round(r.wdCum).toLocaleString("ja-JP")}</td>
+        </tr>
+      `).join("");
+    }
+
+    function drawChart(rows) {
+      const canvas = document.getElementById("mainChart");
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const w = rect.width || 340;
+      const h = rect.height || 270;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      if (!rows.length) return;
+      const maxVal = Math.max(
+        1,
+        ...rows.map(r => Math.max(r.endBal, r.prinPlot || 0))
+      );
+
+      const padL = 46, padR = 10, padT = 12, padB = 26;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      // Grid & Y labels
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.fillStyle = "#64748b";
+      ctx.font = "10px sans-serif";
+      ctx.textAlign = "right";
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + plotH * (1 - i / 4);
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        const valMan = Math.round((maxVal * i / 4) / 10000);
+        ctx.fillText(valMan.toLocaleString("ja-JP") + "万", padL - 5, y + 3);
+      }
+
+      // Bars
+      const step = plotW / rows.length;
+      const barW = Math.max(2, step * 0.72);
+      rows.forEach((r, idx) => {
+        const barH = (r.endBal / maxVal) * plotH;
+        const x = padL + idx * step + (step - barW) / 2;
+        const y = padT + plotH - barH;
+        ctx.fillStyle = r.isAcc ? "#2b6cb0" : "#dd6b20";
+        ctx.fillRect(x, y, barW, barH);
+      });
+
+      // Line for principal up to accumulation end only
+      ctx.beginPath();
+      let started = false;
+      rows.forEach((r, idx) => {
+        if (r.prinPlot === null) return;
+        const x = padL + idx * step + step / 2;
+        const y = padT + plotH - (r.prinPlot / maxVal) * plotH;
+        if (!started) { ctx.moveTo(x, y); started = true; }
+        else { ctx.lineTo(x, y); }
+      });
+      ctx.strokeStyle = "#2f855a";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // X labels
+      ctx.fillStyle = "#475569";
+      ctx.textAlign = "center";
+      const labelEvery = Math.max(1, Math.ceil(rows.length / 7));
+      rows.forEach((r, idx) => {
+        if (idx % labelEvery === 0 || idx === rows.length - 1) {
+          const x = padL + idx * step + step / 2;
+          ctx.fillText(r.age + "歳", x, h - 7);
+        }
+      });
+    }
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.remove("hidden");
+        if (btn.dataset.tab === "summary") simulate();
+      });
+    });
+
+    Object.values(els).forEach(input => {
+      input.addEventListener("input", simulate);
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      Object.entries(DEFAULTS).forEach(([k, v]) => els[k].value = v);
+      simulate();
+    });
+
+    window.addEventListener("resize", simulate);
+    simulate();
+  </script>
+</body>
+</html>
